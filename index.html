@@ -80,11 +80,23 @@
   .hrow .title span { font-size: 12px; opacity: .9; }
   .icon-btn { width: 40px; height: 40px; border-radius: 12px; border: 0; background: rgba(255,255,255,.18); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; text-decoration: none; }
   .icon-btn svg { width: 21px; height: 21px; }
-  .strip { margin-top: 10px; }
-  .strip .row { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .strip .track { height: 6px; background: rgba(255,255,255,.28); border-radius: 99px; overflow: hidden; margin-top: 5px; }
-  .strip .track i { display: block; height: 100%; width: 0; background: #fff; border-radius: 99px; transition: width .35s; }
+  /* شريط التحميل: كارت أبيض كبير تحت الهيدر */
+  .strip { margin-top: 10px; background: #fff; color: var(--ink, #1B2A3D); border-radius: 14px; padding: 10px 14px 11px;
+    box-shadow: 0 6px 18px rgba(10,30,70,.22); border: 2px solid rgba(255,255,255,.7); }
+  .strip .srow { display: flex; align-items: center; gap: 10px; }
+  .strip .sico { font-size: 22px; flex: none; animation: sspin 1.6s linear infinite; display: inline-block; }
+  .strip .stx { flex: 1; min-width: 0; font-size: 17px; font-weight: 900; color: #123A6B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .strip .scnt { flex: none; font-size: 15px; font-weight: 900; color: #fff; background: linear-gradient(135deg, #1479D3, #6C4BD8); border-radius: 99px; padding: 3px 12px; }
+  .strip .spct { flex: none; font-size: 22px; font-weight: 900; color: #1A8A3E; min-width: 56px; text-align: center; }
+  .strip .scnt:empty, .strip .spct:empty, .strip .ssub:empty { display: none; }
+  .strip .track { height: 14px; background: #E5EEF8; border-radius: 99px; overflow: hidden; margin-top: 8px; box-shadow: inset 0 1px 3px rgba(0,0,0,.08); }
+  .strip .track i { display: block; height: 100%; width: 0; border-radius: 99px; transition: width .4s;
+    background: linear-gradient(90deg, #2BB45A, #1E90FF); background-size: 200% 100%; animation: sflow 1.4s linear infinite; }
   .strip.busy .track i { width: 35% !important; animation: ind 1.1s ease-in-out infinite; }
+  .strip .ssub { margin-top: 7px; font-size: 13.5px; font-weight: 800; color: #42536A; line-height: 1.6; }
+  @media (max-width: 560px) { .strip .stx { white-space: normal; font-size: 16px; } .strip .scnt { font-size: 13px; padding: 2px 9px; } .strip .spct { font-size: 19px; min-width: 44px; } }
+  @keyframes sspin { to { transform: rotate(360deg); } }
+  @keyframes sflow { to { background-position: -200% 0; } }
   @keyframes ind { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
 
   main { padding: 10px 12px calc(env(safe-area-inset-bottom) + 40px); }
@@ -321,8 +333,9 @@
       </button>
     </div>
     <div class="strip hidden" id="strip">
-      <div class="row" id="stripT"></div>
+      <div class="srow"><span class="sico">⏳</span><div class="stx" id="stripT"></div><b class="scnt" id="stripC"></b><b class="spct num" id="stripP"></b></div>
       <div class="track"><i id="stripI"></i></div>
+      <div class="ssub" id="stripS"></div>
     </div>
   </header>
   <div class="accent"></div>
@@ -399,14 +412,17 @@ async function api(action, data) {
   }
   return j.data;
 }
-function strip(text, pct) {
-  const s = $('strip');
+// شريط التحميل: النص الكبير، والعداد («4 من 44»)، والنسبة، وسطر التفاصيل تحت الشريط
+function strip(text, pct, opts) {
+  const s = $('strip'); opts = opts || {};
   if (text === null) { s.classList.add('hidden'); hh(); return; }
   s.classList.remove('hidden');
   $('stripT').textContent = text;
+  $('stripC').textContent = opts.count || '';
+  $('stripS').textContent = opts.sub || '';
   const i = $('stripI');
-  if (pct === undefined) { s.classList.add('busy'); i.style.width = ''; }
-  else { s.classList.remove('busy'); i.style.width = Math.round(pct) + '%'; }
+  if (pct === undefined) { s.classList.add('busy'); i.style.width = ''; $('stripP').textContent = ''; }
+  else { s.classList.remove('busy'); i.style.width = Math.max(3, Math.round(pct)) + '%'; $('stripP').textContent = Math.round(pct) + '%'; }
   hh();
 }
 function hh() { document.documentElement.style.setProperty('--hh', ($('hdr').offsetHeight || 64) + 'px'); }
@@ -795,13 +811,16 @@ function fillItems(c) {
 }
 
 // ---------- العمليات ----------
+function etaText(ms) { const m = Math.round(ms / 60000); return m < 1 ? 'أقل من دقيقة' : m === 1 ? 'حوالي دقيقة' : m === 2 ? 'حوالي دقيقتين' : 'حوالي ' + m + (m <= 10 ? ' دقايق' : ' دقيقة'); }
 async function scanList(names) {
   if (st.busy) return;
   if (!names.length) return toast('مفيش فروع مفعّلة', 'bad');
   st.busy = true; $('btnScanAll').disabled = true;
-  let added = 0, qs = 0; const errs = [];
+  let added = 0, qs = 0; const errs = []; const t0 = Date.now();
   for (let i = 0; i < names.length; i++) {
-    strip('جاري فحص ' + names[i] + ' (' + (i + 1) + ' من ' + names.length + ')', (i / names.length) * 100);
+    const parts = ['🆕 ' + added + ' حركة جديدة', '❓ ' + qs + ' استفسار', '🔌 ' + errs.length + ' مشكلة'];
+    if (i > 0 && names.length > 1) parts.push('⏱ فاضل ' + etaText((Date.now() - t0) / i * (names.length - i)));
+    strip('جاري فحص «' + names[i] + '»', (i / names.length) * 100, { count: (i + 1) + ' من ' + names.length, sub: names.length > 1 ? parts.join('  ·  ') : 'بيقرا الحركات والأرصدة من البرنامج…' });
     try {
       const r = await api('scan', { branch: names[i] });
       added += r.added; qs += r.questions;
@@ -857,7 +876,7 @@ async function confirmBranch(br, btn) {
     if (stop) { p.res[id] = { cls: 'bad', text: '✗ ما اتبعتش: ' + stop }; p.bad++; p.done++; paintProgress(br); continue; }
     p.res[id] = { cls: 'run', text: '⏳ بيتسجّل دلوقتي…' };
     paintProgress(br);
-    strip('جاري التسجيل في ' + br + ' (' + (p.done + 1) + ' من ' + p.n + ')', p.done / p.n * 100);
+    strip('جاري التسجيل في «' + br + '»', p.done / p.n * 100, { count: (p.done + 1) + ' من ' + p.n, sub: '✓ اتسجّل ' + p.ok + '  ·  ✗ ما اتسجّلش ' + p.bad }); 
     try {
       const r = await api('confirm', { branch: br, ids: [id] });
       if (p.before === null) p.before = r.before;

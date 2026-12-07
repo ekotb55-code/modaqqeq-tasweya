@@ -164,6 +164,17 @@
   .bal.zero { background: #E5F6EB; color: #1A8A3E; }
   .bal.nz { background: #FDECEC; color: #C62828; }
   .bal.na { background: #F0F3F7; color: var(--mute); }
+  /* الأرصدة التلاتة فوق عمود المحل */
+  .col .bals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+  .bx { border-radius: 9px; padding: 3px 3px 4px; text-align: center; border: 1px solid transparent; min-width: 0; }
+  .bx .l { display: block; font-size: 10px; font-weight: 800; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bx .v { display: block; font-size: 11.5px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bx.b-d { background: #EEF0FF; color: #3B3FB6; border-color: #D9DCFB; }
+  .bx.b-c { background: #E6F7F4; color: #0B7A68; border-color: #C3E9E1; }
+  .bx.b-s { background: #FFF4E5; color: #A35A00; border-color: #F6DDB6; }
+  .bx .v.neg { color: #C62828; }
+  .bx .v.na { color: var(--mute); font-weight: 700; }
+  .col .bat { font-size: 10.5px; color: var(--mute); margin-top: 3px; text-align: center; }
   .mini { border: 1.5px solid var(--line); background: #fff; color: var(--blue); border-radius: 9px; padding: 3px 9px; font-size: 12px; font-weight: 800; cursor: pointer; }
   .mini:disabled { opacity: .5; }
   a.mini { text-decoration: none; display: inline-block; }
@@ -529,6 +540,14 @@ function sumRow(m, lead, tail) {
     '<span class="tx"><span class="a num">' + money(m.amount) + '</span><span class="n" title="' + esc(m.note) + '">' + esc(shortNote(m.note)) + '</span></span>' +
     (tail || '') + CHEV + '</div>';
 }
+// رقم مختصر للمربعات: بالإشارة، ومن غير كسور لو الرقم صحيح
+function shortMoney(v) { const n = Number(v); return isNaN(n) ? esc(v) : n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: Math.abs(n) >= 10000 ? 0 : 2 }); }
+function balBox(cls, label, full, v) {
+  const has = !(v === '' || v == null || isNaN(Number(v)));
+  return '<div class="bx ' + cls + '" title="' + esc(full) + ': ' + (has ? money(v) : 'لسه ما اتقراش — دوس فحص') + '"><span class="l">' + label + '</span>' +
+    '<span class="v num' + (has ? (Number(v) < 0 ? ' neg' : '') : ' na') + '">' + (has ? shortMoney(v) : '—') + '</span></div>';
+}
+function balTime(s) { const m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d:\d\d)/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + ' ' + m[4] : String(s || ''); }
 function balClass(v) { if (v === '' || v == null) return 'na'; return Number(v) === 0 ? 'zero' : 'nz'; }
 
 // ---------- الرسم: 3 شاشات، وفي كل شاشة عمود لكل محل ----------
@@ -631,12 +650,14 @@ function column(x, k) {
   const col = PALETTE[hash(name) % PALETTE.length];
   const n = k === 'c' ? 1 : k === 'm' ? x.m.mv.length : x[k].length;
   const chip = (cls, e, c, l) => '<span class="chip ' + cls + (c ? '' : ' z') + '">' + e + ' <span class="num">' + c + '</span> ' + l + '</span>';
-  const bal = b.balance === '' || b.balance == null ? '—' : money(b.balance);
   const er = x.c && k !== 'c' && st.hid[name] !== x.c.key ? x.c : null;
   let h = '<div class="col' + (x.c ? ' has-alert' : '') + '" data-col="' + esc(name) + '" style="--c1:' + col[0] + ';--c2:' + col[1] + '"><div class="hd">' +
     '<div class="r1"><b title="' + esc(name) + '">' + esc(name) + '</b><span class="cnt num' + (n ? '' : ' z') + '">' + n + '</span></div>' +
     '<div class="chips">' + chip('ch-q', '❓', x.q.length, 'استفسار') + chip('ch-p', '⏳', x.p.length, 'تأكيد') + chip('ch-d', '✅', x.d.length, 'النهارده') + '</div>' +
-    '<div class="r3"><span class="bal num ' + balClass(b.balance) + '" title="رصيد خزنة الدعم">' + bal + '</span><span class="sp"></span>' +
+    '<div class="bals">' + balBox('b-d', '🏦 الدعم', 'رصيد خزنة «خاص بالدعم»', b.balance) +
+      balBox('b-c', '💵 التحصيل', 'رصيد خزنة تحصيل أبو سمرة', b.coll) + balBox('b-s', '🧾 أبو سمرة', 'رصيد حساب المورد أبو سمرة في المحل', b.sup) + '</div>' +
+    ((b.balAt || b.scanned) ? '<div class="bat">آخر تحديث للأرصدة: <span class="num">' + esc(balTime(b.balAt || b.scanned)) + '</span></div>' : '') +
+    '<div class="r3"><span class="sp"></span>' +
     (b.link ? '<a class="mini" href="' + esc(posUrl(b.link)) + '" target="_blank" rel="noopener" title="افتح برنامج البيع بتاع ' + esc(name) + '">🔗 البرنامج</a>' : '') +
     '<button class="mini" data-scan="' + esc(name) + '" title="آخر فحص: ' + esc(b.scanned || 'لسه') + '">🔄 فحص</button></div>' +
     (k === 'p' && st.cprog[name] ? '<div class="ptop">' + progLine(name) + '</div>' : '') +
@@ -1103,8 +1124,8 @@ window.addEventListener('resize', () => { hh(); hbarSync(); });
     { el: '#q', t: 'البحث 🔎', b: 'دوّر باسم المحل.', s: 'البَحْث. دَوَّر بِاسْم المَحَلّ.' },
     { el: '#btnScanAll', t: 'فحص الكل 🔄', b: 'بيدخل على برنامج كل محل ويجيب الحركات الجديدة في خزنة الدعم.',
       s: 'فَحْص الكُلّ. بِيِدْخُل عَلى بَرْنامِج كُلّ مَحَلّ، ويِجيب الحَرَكات الجِديدَة في خَزْنِة الدَّعْم.' },
-    { el: '#board .col', t: 'كارت المحل 🏪', b: 'كل محل ليه عمود: اسمه، وعدد الحركات، ورصيد خزنة الدعم، ولينك البرنامج، وزرار «فحص» للمحل ده بس.',
-      s: 'كارْت المَحَلّ. كُلّ مَحَلّ لِيه عَمود: اسْمُه، وعَدَد الحَرَكات، ورَصيد خَزْنِة الدَّعْم، ولينْك البَرْنامِج، وزُرار فَحْص لِلمَحَلّ دَه بَسّ.' },
+    { el: '#board .col', t: 'كارت المحل 🏪', b: 'كل محل ليه عمود: اسمه، وعدد الحركات، و3 أرصدة (خاص بالدعم، والتحصيل، وحساب أبو سمرة)، ولينك البرنامج، وزرار «فحص» للمحل ده بس.',
+      s: 'كارْت المَحَلّ. كُلّ مَحَلّ لِيه عَمود: اسْمُه، وعَدَد الحَرَكات، و3 أرْصِدَة: خاصّ بالدَّعْم، والتَّحْصيل، وحِساب أبو سَمْرَة، ولينْك البَرْنامِج، وزُرار فَحْص لِلمَحَلّ دَه بَسّ.' },
     { el: '#board .card', t: 'الحركة 📄', b: 'دوس على الحركة تفتح تفاصيلها: نوع الإيصال والبيان والملاحظة والوقت.',
       s: 'الحَرَكَة. دُوس عَلى الحَرَكَة تِفْتَح تَفاصيلْها: نُوع الإيصال، والبَيان، والمُلاحْظَة، والوَقْت.' },
     { el: '#hbar', t: 'التنقل بين المحلات ↔️', b: 'لو المحلات كتير، اتنقّل بالأسهم دي يمين وشمال.', s: 'التَّنَقُّل بين المَحَلّات. لَوْ المَحَلّات كِتير، اتْنَقِّل بِالأَسْهُم دي يِمين وشِمال.' },

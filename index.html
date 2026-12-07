@@ -186,6 +186,12 @@
   .bx.b-s { background: #FFF4E5; color: #A35A00; border-color: #F6DDB6; }
   .bx .v.neg { color: #C62828; }
   .bx .v.na { color: var(--mute); font-weight: 700; }
+  .bx.b-ok { background: #E5F6EB; color: #1A8A3E; border-color: #BFE5CB; }
+  .bx.b-bad { background: #FDECEC; color: #C62828; border-color: #F4CACA; }
+  .bx .x { display: block; font-size: 10px; font-weight: 900; margin-top: 1px; }
+  .col .smis { margin-top: 6px; background: #FDECEC; border: 1px solid #F4CACA; color: #B71C1C; border-radius: 10px; padding: 5px 8px; font-size: 12.5px; font-weight: 900; text-align: center; }
+  .col .smis span { display: block; font-size: 11.5px; font-weight: 800; color: #7A1F1F; margin-top: 2px; line-height: 1.7; }
+  .col .snote { margin-top: 5px; font-size: 11px; color: var(--mute); text-align: center; }
   .col .bat { font-size: 10.5px; color: var(--mute); margin-top: 3px; text-align: center; }
   .mini { border: 1.5px solid var(--line); background: #fff; color: var(--blue); border-radius: 9px; padding: 3px 9px; font-size: 12px; font-weight: 800; cursor: pointer; }
   .mini:disabled { opacity: .5; }
@@ -558,10 +564,30 @@ function sumRow(m, lead, tail) {
 }
 // رقم مختصر للمربعات: بالإشارة، ومن غير كسور لو الرقم صحيح
 function shortMoney(v) { const n = Number(v); return isNaN(n) ? esc(v) : n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: Math.abs(n) >= 10000 ? 0 : 2 }); }
-function balBox(cls, label, full, v) {
+function balBox(cls, label, full, v, extra) {
   const has = !(v === '' || v == null || isNaN(Number(v)));
   return '<div class="bx ' + cls + '" title="' + esc(full) + ': ' + (has ? money(v) : 'لسه ما اتقراش — دوس فحص') + '"><span class="l">' + label + '</span>' +
-    '<span class="v num' + (has ? (Number(v) < 0 ? ' neg' : '') : ' na') + '">' + (has ? shortMoney(v) : '—') + '</span></div>';
+    '<span class="v num' + (has ? (Number(v) < 0 ? ' neg' : '') : ' na') + '">' + (has ? shortMoney(v) : '—') + '</span>' + (extra ? '<span class="x">' + extra + '</span>' : '') + '</div>';
+}
+// حساب أبو سمرة في المحل قصاد حساب الفرع في المخزن الرئيسي (الاتنين بالموجب لو المحل عليه فلوس) — الفرق المسموح أقل من جنيه
+function supCmp(b) {
+  const has = v => !(v === '' || v == null || isNaN(Number(v)));
+  if (!has(b.sup)) return { st: 'na' };
+  if (!has(b.wh)) return { st: b.wh === 'مش موجود' ? 'nowh' : 'unk' };
+  const d = Number(b.sup) - Number(b.wh);
+  return { st: Math.abs(d) < 1 ? 'ok' : 'bad', d: d };
+}
+function supBox(b) {
+  const c = supCmp(b);
+  if (c.st === 'ok') return balBox('b-ok', '✅ أبو سمرة', 'حساب أبو سمرة في المحل مطابق لحساب الفرع في المخزن الرئيسي', b.sup, 'مطابق');
+  if (c.st === 'bad') return balBox('b-bad', '⚠️ أبو سمرة', 'حساب أبو سمرة في المحل مش مطابق للمخزن الرئيسي', b.sup, 'مش مطابق');
+  return balBox('b-s', '🧾 أبو سمرة', c.st === 'nowh' ? 'الفرع مش موجود في حسابات المخزن الرئيسي' : 'رصيد حساب المورد أبو سمرة في المحل', b.sup);
+}
+function supLine(b) {
+  const c = supCmp(b);
+  if (c.st === 'bad') return '<div class="smis">⚠️ رصيد أبو سمرة مش مطابق<span>المحل: <b class="num">' + money(b.sup) + '</b> · المخزن: <b class="num">' + money(b.wh) + '</b><br>الفرق: <b class="num">' + money(Math.abs(c.d)) + '</b></span></div>';
+  if (c.st === 'nowh') return '<div class="snote">ℹ️ الفرع ده مش لاقيه في حسابات المخزن الرئيسي</div>';
+  return '';
 }
 function balTime(s) { const m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d:\d\d)/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + ' ' + m[4] : String(s || ''); }
 function balClass(v) { if (v === '' || v == null) return 'na'; return Number(v) === 0 ? 'zero' : 'nz'; }
@@ -671,7 +697,7 @@ function column(x, k) {
     '<div class="r1"><b title="' + esc(name) + '">' + esc(name) + '</b><span class="cnt num' + (n ? '' : ' z') + '">' + n + '</span></div>' +
     '<div class="chips">' + chip('ch-q', '❓', x.q.length, 'استفسار') + chip('ch-p', '⏳', x.p.length, 'تأكيد') + chip('ch-d', '✅', x.d.length, 'النهارده') + '</div>' +
     '<div class="bals">' + balBox('b-d', '🏦 الدعم', 'رصيد خزنة «خاص بالدعم»', b.balance) +
-      balBox('b-c', '💵 التحصيل', 'رصيد خزنة تحصيل أبو سمرة', b.coll) + balBox('b-s', '🧾 أبو سمرة', 'رصيد حساب المورد أبو سمرة في المحل', b.sup) + '</div>' +
+      balBox('b-c', '💵 التحصيل', 'رصيد خزنة تحصيل أبو سمرة', b.coll) + supBox(b) + '</div>' + supLine(b) +
     ((b.balAt || b.scanned) ? '<div class="bat">آخر تحديث للأرصدة: <span class="num">' + esc(balTime(b.balAt || b.scanned)) + '</span></div>' : '') +
     '<div class="r3"><span class="sp"></span>' +
     (b.link ? '<a class="mini" href="' + esc(posUrl(b.link)) + '" target="_blank" rel="noopener" title="افتح برنامج البيع بتاع ' + esc(name) + '">🔗 البرنامج</a>' : '') +

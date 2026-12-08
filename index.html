@@ -103,7 +103,7 @@
   .top-wrap { max-width: 760px; margin: 0 auto; }
 
   /* ===== المربعات ===== */
-  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 4px 0 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 4px 0 12px; }
   @media (max-width: 620px) { .tiles { grid-template-columns: repeat(3, 1fr); } .tile .n { font-size: 22px; } }
   .tile { border: 0; border-radius: 16px; padding: 12px 12px 10px; color: #fff; text-align: right; cursor: pointer; position: relative; overflow: hidden; box-shadow: 0 6px 16px rgba(0,0,0,.10); transition: transform .15s; }
   .tile:active { transform: scale(.97); }
@@ -119,6 +119,13 @@
   .t-b { background: linear-gradient(135deg, #F0504F, #C62828); }
   .t-c { background: linear-gradient(135deg, #F0504F, #C62828); }
   .t-m { background: linear-gradient(135deg, #8B6CF0, #5B3CC4); }
+  .t-u { background: linear-gradient(135deg, #E0457B, #A3124A); }
+  .mism { margin: 6px 0 8px; background: #fff; border: 1.5px solid #F4C3D3; border-radius: 12px; padding: 8px 10px; }
+  .mism .ln { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 700; padding: 3px 0; color: #36414F; }
+  .mism .ln b { font-weight: 900; white-space: nowrap; font-size: 14px; }
+  .mism .ln.diff { border-top: 1.5px dashed #F4C3D3; margin-top: 4px; padding-top: 6px; color: #A3124A; font-size: 14px; }
+  .mism .ln.diff b { font-size: 17px; }
+  .mism .hint { margin-top: 5px; font-size: 12px; color: #6B7785; line-height: 1.7; }
   /* شاشة مشاكل الاتصال وشاشة الرصيد */
   .prob { margin: 6px 0 8px; background: linear-gradient(135deg, #FDECEC, #FBDADA); border: 1.5px solid #F2B3B3; color: #B71C1C; border-radius: 12px; padding: 10px; font-size: 13px; font-weight: 800; line-height: 1.7; }
   .prob small { display: block; color: #9A4A4A; font-weight: 700; font-size: 11.5px; margin-top: 4px; }
@@ -354,6 +361,7 @@
         <button class="tile t-d" data-s="d"><span class="e">✅</span><span class="n num" id="nD">0</span><span class="l">اتعمل النهارده</span></button>
         <button class="tile t-c" data-s="c"><span class="e">🔌</span><span class="n num" id="nC">0</span><span class="l">مشاكل الاتصال</span></button>
         <button class="tile t-m" data-s="m"><span class="e">💰</span><span class="n num" id="nM">0</span><span class="l">رصيد مش مكفي</span></button>
+        <button class="tile t-u" data-s="u"><span class="e">⚖️</span><span class="n num" id="nU">0</span><span class="l">رصيد غير مطابق</span></button>
       </div>
       <div class="bar">
         <input id="q" type="search" placeholder="🔎 دوّر باسم المحل" autocomplete="off">
@@ -391,7 +399,7 @@ function suggestKw(note) {
 
 const $ = id => document.getElementById(id);
 const st = { state: null, items: {}, busy: false, screen: 'q', q: '', closedCards: new Set(), errs: {}, cprog: {}, hid: {} };
-const SCREENS = { q: { t: '❓ الاستفسارات', z: 'مفيش استفسارات' }, p: { t: '⏳ مستني تأكيد', z: 'مفيش حركات مستنية' }, d: { t: '✅ اتعمل النهارده', z: 'لسه مفيش' }, c: { t: '🔌 مشاكل الاتصال', z: 'مفيش مشاكل' }, m: { t: '💰 رصيد خزنة التحصيل مش مكفي', z: 'الرصيد مكفي' } };
+const SCREENS = { q: { t: '❓ الاستفسارات', z: 'مفيش استفسارات' }, p: { t: '⏳ مستني تأكيد', z: 'مفيش حركات مستنية' }, d: { t: '✅ اتعمل النهارده', z: 'لسه مفيش' }, c: { t: '🔌 مشاكل الاتصال', z: 'مفيش مشاكل' }, m: { t: '💰 رصيد خزنة التحصيل مش مكفي', z: 'الرصيد مكفي' }, u: { t: '⚖️ رصيد أبو سمرة غير مطابق للمخزن', z: 'كله مطابق' } };
 
 // ---------- أدوات ----------
 function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -525,10 +533,12 @@ function shopsData() {
   });
   (s.recent || []).forEach(m => { if (String(m.doneAt || '').slice(0, 10) === t) get(m.branch).d.push(m); });
   const all = Object.values(map);
-  all.forEach(x => { x.c = probOf(x.b); x.m = shortOf(x); });
+  all.forEach(x => { x.c = probOf(x.b); x.m = shortOf(x); x.u = mismOf(x.b); });
   return all;
 }
 // مشكلة الاتصال: اللي السيرفر حافظها (من آخر فحص)، ولو مفيش فاللي حصلت على الجهاز ده
+// حساب أبو سمرة مش مطابق للمخزن، أو الفرع مش لاقيه في المخزن
+function mismOf(b) { const c = supCmp(b); return c.st === 'bad' || c.st === 'nowh' ? c : null; }
 function probOf(b) {
   const s = String(b.err || ''), i = s.indexOf(' | ');
   if (s) return { msg: i > 0 ? s.slice(i + 3) : s, at: i > 0 ? s.slice(11, 16) : '', when: i > 0 ? s.slice(0, 16) : '', key: s, srv: true };
@@ -598,19 +608,20 @@ function render() {
   const all = shopsData();
   const sum = k => all.reduce((a, x) => a + x[k].length, 0);
   $('nQ').textContent = sum('q'); $('nP').textContent = sum('p'); $('nD').textContent = sum('d');
-  $('nC').textContent = all.filter(x => x.c).length; $('nM').textContent = all.filter(x => x.m).length;
+  $('nC').textContent = all.filter(x => x.c).length; $('nM').textContent = all.filter(x => x.m).length; $('nU').textContent = all.filter(x => x.u).length;
   document.querySelectorAll('.tile').forEach(t => t.classList.toggle('on', t.dataset.s === st.screen));
   const k = st.screen;
 
   // شاشة مشاكل الاتصال وشاشة الرصيد: الفروع اللي فيها المشكلة بس
-  if (k === 'c' || k === 'm') {
+  if (k === 'c' || k === 'm' || k === 'u') {
     const fq = norm(st.q);
     const fl = all.filter(x => x[k] && (!fq || norm(x.b.name).includes(fq)));
-    fl.sort((a, b) => k === 'm' ? b.m.short - a.m.short : a.b.name.localeCompare(b.b.name, 'ar'));
-    const tot = k === 'm' ? fl.reduce((a, x) => a + x.m.short, 0) : 0;
-    $('scrTitle').innerHTML = SCREENS[k].t + ' <small>— ' + fl.length + ' فرع' + (tot ? ' — الناقص كله <span class="num">' + money(tot) + '</span>' : '') + '</small>';
+    const ud = x => x.u.st === 'bad' ? Math.abs(x.u.d) : -1;   // اللي مش موجود في المخزن في الآخر
+    fl.sort((a, b) => k === 'm' ? b.m.short - a.m.short : k === 'u' ? ud(b) - ud(a) : a.b.name.localeCompare(b.b.name, 'ar'));
+    const tot = k === 'm' ? fl.reduce((a, x) => a + x.m.short, 0) : k === 'u' ? fl.reduce((a, x) => a + Math.max(0, ud(x)), 0) : 0;
+    $('scrTitle').innerHTML = SCREENS[k].t + ' <small>— ' + fl.length + ' فرع' + (tot ? (k === 'u' ? ' — إجمالي الفروق ' : ' — الناقص كله ') + '<span class="num">' + money(tot) + '</span>' : '') + '</small>';
     $('board').innerHTML = fl.length ? fl.map(x => column(x, k)).join('') :
-      '<div class="empty">' + (st.q ? 'مفيش فروع بالاسم ده' : k === 'c' ? '👌 كل الفروع شغالة ومفيش مشاكل اتصال' : '👌 مفيش فرع رصيد خزنة التحصيل بتاعه ناقص') + '</div>';
+      '<div class="empty">' + (st.q ? 'مفيش فروع بالاسم ده' : k === 'c' ? '👌 كل الفروع شغالة ومفيش مشاكل اتصال' : k === 'u' ? '👌 كل الفروع اللي اتفحصت حساب أبو سمرة فيها مطابق للمخزن' : '👌 مفيش فرع رصيد خزنة التحصيل بتاعه ناقص') + '</div>';
     wire();
     hbarSync();
     return;
@@ -690,14 +701,14 @@ document.addEventListener('wheel', e => {
 function column(x, k) {
   const b = x.b, name = b.name;
   const col = PALETTE[hash(name) % PALETTE.length];
-  const n = k === 'c' ? 1 : k === 'm' ? x.m.mv.length : x[k].length;
+  const n = k === 'c' || k === 'u' ? 1 : k === 'm' ? x.m.mv.length : x[k].length;
   const chip = (cls, e, c, l) => '<span class="chip ' + cls + (c ? '' : ' z') + '">' + e + ' <span class="num">' + c + '</span> ' + l + '</span>';
   const er = x.c && k !== 'c' && st.hid[name] !== x.c.key ? x.c : null;
   let h = '<div class="col' + (x.c ? ' has-alert' : '') + '" data-col="' + esc(name) + '" style="--c1:' + col[0] + ';--c2:' + col[1] + '"><div class="hd">' +
     '<div class="r1"><b title="' + esc(name) + '">' + esc(name) + '</b><span class="cnt num' + (n ? '' : ' z') + '">' + n + '</span></div>' +
     '<div class="chips">' + chip('ch-q', '❓', x.q.length, 'استفسار') + chip('ch-p', '⏳', x.p.length, 'تأكيد') + chip('ch-d', '✅', x.d.length, 'النهارده') + '</div>' +
     '<div class="bals">' + balBox('b-d', '🏦 الدعم', 'رصيد خزنة «خاص بالدعم»', b.balance) +
-      balBox('b-c', '💵 التحصيل', 'رصيد خزنة تحصيل أبو سمرة', b.coll) + supBox(b) + '</div>' + supLine(b) +
+      balBox('b-c', '💵 التحصيل', 'رصيد خزنة تحصيل أبو سمرة', b.coll) + supBox(b) + '</div>' + (k === 'u' ? '' : supLine(b)) +
     ((b.balAt || b.scanned) ? '<div class="bat">آخر تحديث للأرصدة: <span class="num">' + esc(balTime(b.balAt || b.scanned)) + '</span></div>' : '') +
     '<div class="r3"><span class="sp"></span>' +
     (b.link ? '<a class="mini" href="' + esc(posUrl(b.link)) + '" target="_blank" rel="noopener" title="افتح برنامج البيع بتاع ' + esc(name) + '">🔗 البرنامج</a>' : '') +
@@ -708,6 +719,7 @@ function column(x, k) {
   h += '<div class="bd">';
   if (k === 'c') h += probBox(x.c, name);
   else if (k === 'm') h += moneyBox(x.m);
+  else if (k === 'u') h += mismBox(x.u, b, name);
   else if (!n) h += '<div class="zero-note"><b class="num">0</b>' + SCREENS[k].z + '</div>';
   else if (k === 'q') h += x.q.map(qCard).join('');
   else if (k === 'p') h += x.p.map(pCard).join('');
@@ -722,6 +734,18 @@ function column(x, k) {
 function probBox(p, name) {
   return '<div class="prob">🔌 ' + esc(p.msg) + (p.when || p.at ? '<small>آخر محاولة: <span class="num">' + esc(p.when || ('النهارده ' + p.at)) + '</span></small>' : '') + '</div>' +
     '<button class="btn green sm prob-btn" data-scan="' + esc(name) + '">🔄 جرّب الفحص تاني</button>';
+}
+// شاشة «رصيد غير مطابق»: المحل والمخزن والفرق
+function mismBox(u, b, name) {
+  const btn = '<button class="btn green sm prob-btn" data-scan="' + esc(name) + '">🔄 فحص تاني</button>';
+  if (u.st === 'nowh') return '<div class="prob">ℹ️ الفرع ده مش لاقيه في حسابات المخزن الرئيسي.<small>اكتب اسمه في المخزن في عمود «اسم الفرع في المخزن» في تاب «الفروع»، وبعدين دوس فحص.</small></div>' + btn;
+  const d = Math.abs(u.d);
+  return '<div class="mism">' +
+    '<div class="ln"><span>🧾 حساب أبو سمرة في المحل</span><b class="num">' + money(b.sup) + '</b></div>' +
+    '<div class="ln"><span>🏬 حساب الفرع في المخزن' + (b.whName ? ' «' + esc(b.whName) + '»' : '') + '</span><b class="num">' + money(b.wh) + '</b></div>' +
+    '<div class="ln diff"><span>⚖️ الفرق</span><b class="num">' + money(d) + '</b></div>' +
+    '<div class="hint">' + (u.d > 0 ? 'المحل أعلى من المخزن' : 'المخزن أعلى من المحل') + ' بـ <b class="num">' + money(d) + '</b>' +
+    ((b.balAt || b.scanned) ? '<br>آخر قراية: <span class="num">' + esc(balTime(b.balAt || b.scanned)) + '</span>' : '') + '</div></div>' + btn;
 }
 function moneyBox(s) {
   return '<div class="money">' +
@@ -1166,6 +1190,8 @@ window.addEventListener('resize', () => { hh(); hbarSync(); });
       s: 'مَشاكِل الاتِّصال. المَحَلّات اللي الفَحْص ما وِصِلْش لِبَرْنامِجْها. دُوس جَرَّب الفَحْص تاني.' },
     { el: '.tile.t-m', t: 'رصيد مش مكفي 💰', b: 'المحلات اللي خزنة التحصيل فيها مش مكفية للتحويلات. المحاسب ينقل الناقص، وبعدها دوس «فحص».',
       s: 'رَصيد مِش مِكَفّي. المَحَلّات اللي خَزْنِة التَّحْصيل فيها مِش مِكَفّيَة لِلتَّحْويلات. المُحاسِب يِنْقِل النَّاقِص، وبَعْدِها دُوس فَحْص.' },
+    { el: '.tile.t-u', t: 'رصيد غير مطابق ⚖️', b: 'المحلات اللي حساب أبو سمرة فيها مش مطابق لحساب الفرع في المخزن الرئيسي، وقدام كل محل الفرق.',
+      s: 'رَصيد غير مُطابِق. المَحَلّات اللي حِساب أبو سَمْرَة فيها مِش مُطابِق لِحِساب الفَرْع في المَخْزَن الرَّئيسي، وقُدّام كُلّ مَحَلّ الفَرْق.' },
     { el: '#q', t: 'البحث 🔎', b: 'دوّر باسم المحل.', s: 'البَحْث. دَوَّر بِاسْم المَحَلّ.' },
     { el: '#btnScanAll', t: 'فحص الكل 🔄', b: 'بيدخل على برنامج كل محل ويجيب الحركات الجديدة في خزنة الدعم.',
       s: 'فَحْص الكُلّ. بِيِدْخُل عَلى بَرْنامِج كُلّ مَحَلّ، ويِجيب الحَرَكات الجِديدَة في خَزْنِة الدَّعْم.' },
